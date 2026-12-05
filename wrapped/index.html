@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude Wrapped</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800;900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: laut, verspielt, persönlich – ein Jahresrückblick zum Durchtippen
+   IDEA: Story-Karten wie ein Stapel Konzert-Poster, eine Zahl pro Karte
+   PICTURE: jede Karte ist ein flaches Farbfeld mit einer riesigen Zahl und einer Mini-Grafik
+   COLOUR and TYPE: Tomate, Petrol, Butter, Tinte, Pink, Kobalt; Archivo 900 + Inter
+   LAYOUT: oben die Story im Vollbild, darunter "Alles": Diagramme, Chat-Liste, Rohdaten */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#16141a,#f1eff4);--mute:light-dark(#5d5a66,#a9a5b3);--line:light-dark(#e4e1ea,#2b2932);--card:light-dark(#f5f3f8,#1b1a20);--acc:#f2542d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:Archivo,Inter,sans-serif;font-weight:900;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,select,input{font:inherit;font-size:16px;min-height:44px;border-radius:999px;border:2px solid currentColor;background:transparent;color:inherit;padding:0 18px;cursor:pointer}
+input{border-radius:12px;cursor:text}
+button:focus-visible,select:focus-visible,input:focus-visible,.row:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.solid{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.scroll{overflow-x:auto}
+/* Drop */
+#drop{min-height:100svh;display:grid;place-items:center;background:#f2542d;color:#fff;text-align:center}
+#drop h1{font-size:clamp(44px,9vw,110px)}
+#drop p{max-width:60ch;margin:18px auto}
+.zone{margin:28px auto 0;max-width:640px;border:3px dashed #fff;border-radius:28px;padding:36px 20px}
+.zone.on{background:rgba(255,255,255,.15)}
+#status{min-height:1.5em;font-weight:600}
+.small{font-size:13px;opacity:.85}
+/* Story */
+#story{position:relative;height:min(100svh,820px);background:#000;display:none}
+#deck{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+#deck::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;height:100%;scroll-snap-align:start;padding:72px max(6vw,20px) 40px;display:flex;flex-direction:column;justify-content:center;gap:14px;overflow:hidden;position:relative}
+.slide .k{font-family:Archivo;font-weight:800;font-size:clamp(18px,2.4vw,26px)}
+.slide .big{font-size:clamp(64px,16vw,200px);letter-spacing:-.03em}
+.slide .mid{font-family:Archivo;font-weight:900;font-size:clamp(30px,5.5vw,64px);line-height:1.05}
+.slide p{font-size:clamp(16px,1.8vw,20px);max-width:52ch;margin:0}
+.slide .blob{position:absolute;right:-8vw;bottom:-10vh;width:min(60vw,560px);aspect-ratio:1;border-radius:50%;opacity:.18;background:currentColor;pointer-events:none}
+.rank{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px;max-width:720px}
+.rank li{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:12px;align-items:baseline;font-family:Archivo;font-weight:800;font-size:clamp(20px,3.4vw,38px);line-height:1.1}
+.rank li span:last-child{font-family:Inter;font-weight:600;font-size:16px;opacity:.8;white-space:nowrap}
+.rank li span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mbars{display:flex;align-items:flex-end;gap:4px;height:min(28vh,220px);max-width:760px}
+.mbars div{flex:1;background:currentColor;opacity:.45;border-radius:6px 6px 0 0;position:relative}
+.mbars div.top{opacity:1}
+.mlab{display:flex;gap:4px;max-width:760px;font-size:12px;opacity:.8}.mlab span{flex:1;text-align:center}
+#bars{position:absolute;top:14px;left:14px;right:14px;display:flex;gap:4px;z-index:3}
+#bars i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.35)}
+#bars i.on{background:#fff}
+.nav{position:absolute;bottom:14px;right:14px;display:flex;gap:8px;z-index:3}
+.nav button{color:#fff;background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.6)}
+#yearpick{position:absolute;top:28px;right:14px;z-index:3;color:#fff;background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.6)}
+#yearpick option{color:#000}
+.sumgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px;max-width:760px}
+.sumgrid b{display:block;font-family:Archivo;font-weight:900;font-size:clamp(28px,5vw,52px);line-height:1}
+/* Alles */
+#all{display:none}
+#all h2{font-size:clamp(32px,5vw,52px);margin-bottom:8px}
+#all h3{font-size:22px;margin:0 0 12px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 26px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px}
+.card{background:var(--card);border-radius:20px;padding:20px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:20px}
+.kpis div{background:var(--card);border-radius:16px;padding:14px 16px}
+.kpis b{display:block;font-family:Archivo;font-weight:900;font-size:clamp(24px,3vw,34px);line-height:1.1}
+.kpis span{font-size:13px;color:var(--mute)}
+.hbar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14px;margin:5px 0}
+.hbar .t{height:14px;border-radius:7px;background:var(--acc)}
+.hbar span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.heat{display:grid;grid-template-columns:2.4em repeat(24,minmax(0,1fr));gap:2px;font-size:11px;color:var(--mute)}
+.heat i{aspect-ratio:1;border-radius:3px;background:var(--acc)}
+.cols{display:flex;align-items:flex-end;gap:3px;height:200px}
+.cols div{flex:1;background:var(--acc);border-radius:4px 4px 0 0}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.tools input{flex:1 1 240px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 6.5em 4em;gap:12px;padding:12px 6px;border-bottom:1px solid var(--line);cursor:pointer;align-items:baseline}
+.row:hover{background:var(--card)}
+.row small{display:block;color:var(--mute)}
+.row span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#tree{font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--card);border-radius:16px;padding:16px;margin-top:16px;overflow-x:auto;max-height:70vh;overflow-y:auto}
+#tree details{margin-left:14px}#tree summary{cursor:pointer}
+#tree .s{white-space:pre-wrap;overflow-wrap:anywhere;color:light-dark(#0b4f8a,#8fc1ff)}
+#tree .v{margin-left:14px}
+/* Reader */
+#reader{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:20;padding:max(3vh,12px) max(3vw,8px)}
+#reader .box{background:var(--bg);border-radius:22px;max-width:880px;height:100%;margin:0 auto;display:flex;flex-direction:column;overflow:hidden}
+#reader header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line)}
+#reader header h3{font-size:20px}
+#msgs{overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:88%;padding:12px 16px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+.msg.h{align-self:flex-end;background:#f2542d;color:#fff;border-bottom-right-radius:6px}
+.msg.a{align-self:flex-start;background:var(--card);border-bottom-left-radius:6px}
+.msg time{display:block;font-size:12px;opacity:.75;margin-bottom:4px}
+.empty{color:var(--mute);padding:20px 0}
+@media(max-width:600px){.sumgrid{gap:14px}.row{grid-template-columns:minmax(0,1fr) 4em}.row span:nth-child(2){display:none}.hbar{grid-template-columns:minmax(0,6.5em) minmax(0,1fr) 3.5em}}
+@media(prefers-reduced-motion:no-preference){.slide.vis .anim{animation:up .7s cubic-bezier(.2,.8,.2,1) both}.slide.vis .anim:nth-child(2){animation-delay:.08s}.slide.vis .anim:nth-child(3){animation-delay:.16s}.slide.vis .anim:nth-child(4){animation-delay:.24s}#deck{scroll-behavior:smooth}}
+@keyframes up{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<section id="drop">
+  <div class="band">
+    <h1>Dein Claude-Jahr</h1>
+    <p>Zieh die ZIP-Dateien aus deinem Claude-Datenexport hierher (conversations, projects, memories, claude_code_cloud, voice_sessions, feedback …). Auch entpackte .json- oder .jsonl-Dateien gehen.</p>
+    <label class="zone" id="zone">
+      <input type="file" id="file" multiple accept=".zip,.json,.jsonl" hidden>
+      <span class="big" style="font-size:clamp(26px,4vw,40px)">Dateien wählen oder ablegen</span>
+      <p class="small">Alles wird nur in deinem Browser ausgewertet. Nichts wird hochgeladen.</p>
+    </label>
+    <p id="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<section id="story" aria-label="Wrapped-Story">
+  <div id="bars"></div>
+  <select id="yearpick" aria-label="Jahr"></select>
+  <div id="deck" tabindex="0"></div>
+  <div class="nav"><button id="prev" aria-label="Zurück">Zurück</button><button id="next" aria-label="Weiter">Weiter</button></div>
+</section>
+
+<section id="all" class="band">
+  <div class="wrap">
+    <h2>Alles im Detail</h2>
+    <p style="color:var(--mute);margin:0" id="allsub"></p>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-t="ov" aria-selected="true">Übersicht</button>
+      <button role="tab" data-t="ch" aria-selected="false">Chats</button>
+      <button role="tab" data-t="pr" aria-selected="false">Projekte &amp; Erinnerungen</button>
+      <button role="tab" data-t="raw" aria-selected="false">Alle Dateien</button>
+      <button id="more" style="margin-left:auto">Weitere Dateien laden</button>
+    </div>
+    <div id="p-ov"></div>
+    <div id="p-ch" hidden>
+      <div class="tools"><input id="q" type="search" placeholder="Chats durchsuchen (Titel und Inhalt)"><select id="sort"><option value="new">Neueste zuerst</option><option value="old">Älteste zuerst</option><option value="msgs">Meiste Nachrichten</option><option value="words">Meiste Wörter</option></select></div>
+      <div id="chlist"></div>
+    </div>
+    <div id="p-pr" hidden></div>
+    <div id="p-raw" hidden></div>
+  </div>
+</section>
+
+<div id="reader" role="dialog" aria-modal="true" aria-labelledby="rt"><div class="box"><header><h3 id="rt"></h3><button id="rclose">Schließen</button></header><div id="msgs"></div></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=n=>Number(n||0).toLocaleString('de-DE');
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const MONL=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const WD=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+const COL=[['#f2542d','#fff'],['#0e5e6f','#fff'],['#f5d547','#16141a'],['#1d1a2f','#fff'],['#e8436f','#fff'],['#2846d1','#fff']];
+const STOP=new Set(('der die das und ist ein eine einen einem einer eines zu mit für fuer von auf im in den dem des nicht sich auch als an es wie was ich du mir mich wir sie er bei aus oder aber wenn dann so nur noch mal kann bitte hallo danke über ueber um am vom zum zur nach vor bis ohne hier dass da ja nein wird werden sind war hat haben mein meine dein deine diese dieser dieses kannst können soll sollte mehr sehr gibt welche welcher wo warum wer neue neuer neues '+
+'the a an and or of to in for on with is are be this that it my your i you how what can from new chat untitled vs via using use do does not no yes please thanks about into get make help need want will would could should just like').split(' '));
+
+/* ---------- ZIP ---------- */
+async function inflate(e){
+  if(e.method===0) return e.data;
+  if(e.method!==8) throw new Error('Kompression '+e.method);
+  const s=new Blob([e.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+function unzip(buf){
+  const dv=new DataView(buf),L=buf.byteLength;let e=-1;
+  for(let i=L-22;i>=Math.max(0,L-65557);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}
+  if(e<0) throw new Error('Keine gültige ZIP-Datei');
+  let n=dv.getUint16(e+10,true),cd=dv.getUint32(e+16,true);
+  if((cd===0xFFFFFFFF||n===0xFFFF)&&e>=20&&dv.getUint32(e-20,true)===0x07064b50){const o=Number(dv.getBigUint64(e-12,true));n=Number(dv.getBigUint64(o+32,true));cd=Number(dv.getBigUint64(o+48,true))}
+  const out=[];let p=cd;const td=new TextDecoder();
+  for(let k=0;k<n;k++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true);let cs=dv.getUint32(p+20,true),us=dv.getUint32(p+24,true);
+    const fl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true);let lo=dv.getUint32(p+42,true);
+    const name=td.decode(new Uint8Array(buf,p+46,fl));
+    let x=p+46+fl;const xe=x+xl;
+    while(x+4<=xe){const id=dv.getUint16(x,true),sz=dv.getUint16(x+2,true);if(id===1){let q=x+4;if(us===0xFFFFFFFF){us=Number(dv.getBigUint64(q,true));q+=8}if(cs===0xFFFFFFFF){cs=Number(dv.getBigUint64(q,true));q+=8}if(lo===0xFFFFFFFF){lo=Number(dv.getBigUint64(q,true))}}x+=4+sz}
+    p+=46+fl+xl+cl;
+    if(name.endsWith('/'))continue;
+    const st=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true);
+    out.push({name,method,size:us,data:new Uint8Array(buf,st,cs)});
+  }
+  return out;
+}
+
+/* ---------- Laden ---------- */
+const FILES=[]; // {src,path,size,data,count}
+const status=$('#status');
+function parseText(t,path){
+  t=t.replace(/^﻿/,'');
+  const lines=()=>t.split('\n').filter(l=>l.trim()).map(l=>{try{return JSON.parse(l)}catch(_){return l}});
+  if(/\.jsonl$/i.test(path))return lines();
+  try{return JSON.parse(t)}catch(_){return /^\s*\{/.test(t)?lines():null}
+}
+async function addFile(src,path,bytes){
+  const lower=path.toLowerCase();
+  if(lower.endsWith('.zip')){const ents=unzip(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));for(const en of ents){status.textContent='Entpacke '+en.name+' …';await addFile(src,path+'/'+en.name,await inflate(en))}return}
+  let data=null;
+  if(/\.(json|jsonl|txt|md)$/.test(lower)||!/\.[a-z0-9]+$/.test(lower)){const t=new TextDecoder().decode(bytes);data=/\.(txt|md)$/.test(lower)?t:parseText(t,lower)}
+  const count=Array.isArray(data)?data.length:(data&&typeof data==='object'?Object.keys(data).length:null);
+  FILES.push({src,path,size:bytes.byteLength,data,count});
+}
+async function load(list){
+  const fl=[...list];if(!fl.length)return;
+  let done=0;
+  for(const f of fl){
+    status.textContent=`Lese ${f.name} (${(f.size/1048576).toFixed(1)} MB) …`;
+    try{await addFile(f.name.replace(/\.zip$/i,'').replace(/-\d+$/,''),f.name,new Uint8Array(await f.arrayBuffer()));done++}
+    catch(err){status.textContent=`${f.name}: ${err.message}`;console.error(err)}
+  }
+  if(!FILES.length){status.textContent='Keine lesbaren Daten gefunden.';return}
+  status.textContent=`${done} Datei(en) gelesen.`;
+  build();
+}
+const zone=$('#zone');
+$('#file').addEventListener('change',e=>load(e.target.files));
+['dragenter','dragover'].forEach(t=>zone.addEventListener(t,e=>{e.preventDefault();zone.classList.add('on')}));
+['dragleave','drop'].forEach(t=>zone.addEventListener(t,e=>{e.preventDefault();zone.classList.remove('on')}));
+zone.addEventListener('drop',e=>load(e.dataTransfer.files));
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer?.files?.length)load(e.dataTransfer.files)});
+$('#more').addEventListener('click',()=>$('#file').click());
+
+/* ---------- Auswertung ---------- */
+const toD=v=>{if(v==null)return null;const d=new Date(typeof v==='number'&&v<1e12?v*1000:v);return isNaN(d)?null:d};
+function msgText(m){
+  if(typeof m.text==='string'&&m.text)return m.text;
+  const c=m.content;if(typeof c==='string')return c;
+  if(Array.isArray(c))return c.filter(x=>x&&(x.type==='text'||typeof x.text==='string')).map(x=>x.text||'').join('\n');
+  return '';
+}
+const words=t=>{const m=t.match(/\S+/g);return m?m.length:0};
+let CONVS=[],PROJ=[],MEM=[],OTHER=[];
+function collect(){
+  CONVS=[];PROJ=[];MEM=[];OTHER=[];const seen=new Set();
+  for(const f of FILES){
+    const d=f.data;const arr=Array.isArray(d)?d:(d&&Array.isArray(d.conversations)?d.conversations:null);
+    if(arr&&arr.some(x=>x&&(Array.isArray(x.chat_messages)||Array.isArray(x.messages)))){
+      for(const c of arr){if(!c||typeof c!=='object')continue;const id=c.uuid||c.id||JSON.stringify([c.name,c.created_at]);if(seen.has(id))continue;seen.add(id);CONVS.push(normConv(c,f))}
+      continue;
+    }
+    const p=f.path.toLowerCase();
+    if(p.includes('project')&&Array.isArray(d)){PROJ.push(...d.filter(x=>x&&typeof x==='object'));continue}
+    if(p.includes('memor')){MEM.push(f);continue}
+    if(d!=null)OTHER.push(f);
+  }
+}
+function normConv(c,f){
+  const raw=c.chat_messages||c.messages||[];
+  const msgs=raw.filter(m=>m&&typeof m==='object').map(m=>{
+    const s=String(m.sender||m.role||m.author||'').toLowerCase();
+    const text=msgText(m);
+    const tools=Array.isArray(m.content)?m.content.filter(x=>x&&x.type==='tool_use').map(x=>x.name||'tool'):[];
+    const att=[...(m.attachments||[]),...(m.files||[])].map(a=>a&&(a.file_name||a.name||a.filename)).filter(Boolean);
+    return {h:s==='human'||s==='user',d:toD(m.created_at||m.timestamp||m.create_time)||toD(c.created_at),text,w:words(text),tools,att};
+  });
+  return {id:c.uuid||c.id||'',name:(c.name||c.title||'').trim()||'Ohne Titel',d:toD(c.created_at||c.create_time)||msgs[0]?.d||null,model:c.model||null,proj:c.project_uuid||c.project?.uuid||null,msgs,w:msgs.reduce((s,m)=>s+m.w,0),src:f.src};
+}
+function stats(year){
+  const inY=d=>d&&(year==='all'||d.getFullYear()===+year);
+  const convs=CONVS.filter(c=>inY(c.d));
+  const S={year,convs,chats:convs.length,hum:0,ast:0,hw:0,aw:0,month:Array(12).fill(0),hour:Array(24).fill(0),wd:Array(7).fill(0),heat:Array.from({length:7},()=>Array(24).fill(0)),days:new Set(),tools:{},att:{},models:{},topics:{},longestPrompt:null,ym:{}};
+  for(const c of CONVS)for(const m of c.msgs){
+    if(!inY(m.d))continue;
+    if(m.h){S.hum++;S.hw+=m.w;const d=m.d;S.month[d.getMonth()]++;S.hour[d.getHours()]++;const w=(d.getDay()+6)%7;S.wd[w]++;S.heat[w][d.getHours()]++;S.days.add(dkey(d));
+      const ym=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;S.ym[ym]=(S.ym[ym]||0)+1;
+      if(!S.longestPrompt||m.w>S.longestPrompt.w)S.longestPrompt={w:m.w,c};
+      for(const a of m.att){const ext=(a.match(/\.([a-z0-9]{1,6})$/i)||[,'ohne Endung'])[1].toLowerCase();S.att[ext]=(S.att[ext]||0)+1}}
+    else{S.ast++;S.aw+=m.w}
+    for(const t of m.tools)S.tools[t]=(S.tools[t]||0)+1;
+  }
+  for(const c of convs){
+    if(c.model)S.models[c.model]=(S.models[c.model]||0)+1;
+    const ws=new Set((c.name.toLowerCase().match(/[\p{L}][\p{L}\p{N}+#.-]{2,}/gu)||[]).map(w=>w.replace(/[.-]+$/,'')).filter(w=>w.length>2&&!STOP.has(w)));
+    for(const w of ws)S.topics[w]=(S.topics[w]||0)+1;
+  }
+  const ds=[...S.days].sort();let best=0,cur=0,prev=null,bestEnd=null;
+  for(const k of ds){const d=new Date(k+'T12:00');cur=prev&&Math.round((d-prev)/864e5)===1?cur+1:1;if(cur>best){best=cur;bestEnd=d}prev=d}
+  S.streak=best;S.streakEnd=bestEnd;S.active=S.days.size;
+  S.longest=[...convs].sort((a,b)=>b.msgs.length-a.msgs.length)[0]||null;
+  S.wordiest=[...convs].sort((a,b)=>b.w-a.w)[0]||null;
+  const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
+  S.topTools=top(S.tools);S.topAtt=top(S.att);S.topModels=top(S.models);S.topTopics=top(S.topics).filter(x=>x[1]>1).slice(0,8);
+  S.peakM=S.month.indexOf(Math.max(...S.month));S.peakH=S.hour.indexOf(Math.max(...S.hour));S.peakW=S.wd.indexOf(Math.max(...S.wd));
+  const first=convs.map(c=>c.d).filter(Boolean).sort((a,b)=>a-b);S.first=first[0]||null;S.firstConv=convs.find(c=>c.d===S.first)||null;
+  return S;
+}
+const persona=h=>h<5?['Nachteule','Wenn andere schlafen, denkst du laut nach.']:h<9?['Frühaufsteher','Bevor der Kaffee kalt ist, ist die erste Frage gestellt.']:h<12?['Vormittags-Denker','Deine besten Fragen kommen vor dem Mittag.']:h<17?['Nachmittags-Macher','Mitten im Tag, mitten in der Arbeit.']:h<22?['Feierabend-Tüftler','Wenn der Tag vorbei ist, fängt das Nachdenken an.']:['Nachteule','Wenn andere schlafen, denkst du laut nach.'];
+
+/* ---------- Generische Infos für unbekannte Kategorien ---------- */
+function generic(f){
+  const recs=Array.isArray(f.data)?f.data:(f.data&&typeof f.data==='object'?[f.data]:[]);
+  let dmin=null,dmax=null,dur=0,hasDur=false;
+  const walk=(o,depth)=>{if(!o||typeof o!=='object'||depth>3)return;for(const[k,v]of Object.entries(o)){
+    if(/(created|started|updated|_at$|timestamp|date)/i.test(k)&&(typeof v==='string'||typeof v==='number')){const d=toD(v);if(d&&d.getFullYear()>2015){if(!dmin||d<dmin)dmin=d;if(!dmax||d>dmax)dmax=d}}
+    else if(/duration/i.test(k)&&typeof v==='number'){dur+=v;hasDur=true}
+    else if(typeof v==='object')walk(v,depth+1)}};
+  recs.slice(0,50000).forEach(r=>walk(r,0));
+  return {recs:recs.length,dmin,dmax,dur:hasDur?dur:null};
+}
+const catName=s=>({light_metadata:'Konto-Metadaten',projects:'Projekte',memories:'Erinnerungen',feedback:'Feedback',frames:'Frames',artifact_data:'Artefakt-Daten',claude_code_cloud:'Claude Code (Cloud)',voice_sessions:'Sprach-Sessions',conversations:'Unterhaltungen'}[s]||s);
+
+/* ---------- Story ---------- */
+const deck=$('#deck'),barsEl=$('#bars');let slides=[];
+function slide(html,i){const[bg,fg]=COL[i%COL.length];return `<article class="slide" style="background:${bg};color:${fg}"><div class="blob"></div>${html}</article>`}
+function buildStory(S){
+  const yl=S.year==='all'?'insgesamt':S.year;const out=[];
+  out.push(`<div class="k anim">Claude Wrapped</div><h1 class="big anim">${esc(S.year==='all'?'Alles':S.year)}</h1><p class="anim">Dein Jahr in Fragen, Antworten und Nächten, in denen du doch noch schnell was wissen wolltest. Tippe rechts für weiter.</p>`);
+  if(!S.chats){out.push(`<div class="mid anim">Für ${esc(yl)} sind keine Unterhaltungen in den Daten.</div><p class="anim">Wähle oben rechts ein anderes Jahr oder „Alle Jahre“.</p>`);return out}
+  out.push(`<div class="k anim">Du hast ${esc(yl)}</div><div class="big anim">${nf(S.chats)}</div><div class="mid anim">Unterhaltungen begonnen</div><p class="anim">mit ${nf(S.hum)} eigenen Nachrichten und ${nf(S.ast)} Antworten von Claude.</p>`);
+  const ratio=S.hw?S.aw/S.hw:0;
+  out.push(`<div class="k anim">Du hast geschrieben</div><div class="big anim">${nf(S.hw)}</div><div class="mid anim">Wörter</div><p class="anim">Claude hat mit ${nf(S.aw)} Wörtern geantwortet${ratio?`, rund ${ratio.toLocaleString('de-DE',{maximumFractionDigits:1})}-mal so viel wie du`:''}. Bei etwa 90.000 Wörtern pro Roman wären das ${(S.aw/90000).toLocaleString('de-DE',{maximumFractionDigits:1})} Romane.</p>`);
+  if(S.year!=='all'){const mx=Math.max(...S.month)||1;
+    out.push(`<div class="k anim">Dein stärkster Monat</div><div class="mid anim" style="font-size:clamp(48px,10vw,120px)">${MONL[S.peakM]}</div><p class="anim">${nf(S.month[S.peakM])} Nachrichten von dir.</p><div class="anim"><div class="mbars">${S.month.map((v,i)=>`<div class="${i===S.peakM?'top':''}" style="height:${Math.max(2,v/mx*100)}%" title="${MONL[i]}: ${v}"></div>`).join('')}</div><div class="mlab">${MON.map(m=>`<span>${m[0]}</span>`).join('')}</div></div>`)}
+  const[pn,pt]=persona(S.peakH);
+  out.push(`<div class="k anim">Deine Uhrzeit: ${pad(S.peakH)}–${pad((S.peakH+1)%24)} Uhr</div><div class="big anim" style="font-size:clamp(52px,11vw,140px)">${pn}</div><p class="anim">${pt} Dein Lieblingstag war der ${WD[S.peakW]} mit ${nf(S.wd[S.peakW])} Nachrichten.</p>`);
+  out.push(`<div class="k anim">Längste Serie</div><div class="big anim">${nf(S.streak)}</div><div class="mid anim">Tage am Stück</div><p class="anim">${S.streakEnd?`bis zum ${S.streakEnd.toLocaleDateString('de-DE')}. `:''}Insgesamt warst du an ${nf(S.active)} Tagen aktiv.</p>`);
+  if(S.topTopics.length)out.push(`<div class="k anim">Deine Top-Themen</div><p class="anim small">Häufigste Wörter in Chat-Titeln</p><ol class="rank anim">${S.topTopics.slice(0,5).map(([w,n],i)=>`<li><span>${i+1}</span><span>${esc(w)}</span><span>${nf(n)} Chats</span></li>`).join('')}</ol>`);
+  if(S.longest)out.push(`<div class="k anim">Dein längster Chat</div><div class="mid anim">${esc(S.longest.name)}</div><div class="big anim" style="font-size:clamp(56px,12vw,150px)">${nf(S.longest.msgs.length)}</div><p class="anim">Nachrichten hin und her${S.longest.d?`, begonnen am ${S.longest.d.toLocaleDateString('de-DE')}`:''}.</p>`);
+  if(S.longestPrompt&&S.longestPrompt.w>50)out.push(`<div class="k anim">Deine längste Frage</div><div class="big anim">${nf(S.longestPrompt.w)}</div><div class="mid anim">Wörter am Stück</div><p class="anim">im Chat „${esc(S.longestPrompt.c.name)}“.</p>`);
+  if(S.topTools.length)out.push(`<div class="k anim">Werkzeuge, die Claude für dich benutzt hat</div><ol class="rank anim">${S.topTools.slice(0,5).map(([w,n],i)=>`<li><span>${i+1}</span><span>${esc(w)}</span><span>${nf(n)}×</span></li>`).join('')}</ol>`);
+  if(S.topAtt.length){const tot=S.topAtt.reduce((s,x)=>s+x[1],0);out.push(`<div class="k anim">Hochgeladene Dateien</div><div class="big anim">${nf(tot)}</div><ol class="rank anim">${S.topAtt.slice(0,4).map(([w,n],i)=>`<li><span>${i+1}</span><span>.${esc(w)}</span><span>${nf(n)}</span></li>`).join('')}</ol>`)}
+  if(S.topModels.length)out.push(`<div class="k anim">Dein meistgenutztes Modell</div><div class="mid anim">${esc(S.topModels[0][0])}</div><p class="anim">in ${nf(S.topModels[0][1])} Chats.</p>`);
+  if(PROJ.length)out.push(`<div class="k anim">Projekte</div><div class="big anim">${nf(PROJ.length)}</div><ol class="rank anim">${PROJ.slice(0,4).map((p,i)=>`<li><span>${i+1}</span><span>${esc(p.name||'Ohne Namen')}</span><span>${nf((p.docs||[]).length)} Dok.</span></li>`).join('')}</ol>`);
+  const oth=OTHER.map(f=>[f,generic(f)]).filter(x=>x[1].recs);
+  if(oth.length){const by={};for(const[f,g]of oth){by[f.src]=(by[f.src]||0)+g.recs}
+    out.push(`<div class="k anim">Was sonst noch in deinem Export steckt</div><ol class="rank anim">${Object.entries(by).slice(0,6).map(([k,n],i)=>`<li><span>${i+1}</span><span>${esc(catName(k))}</span><span>${nf(n)} Einträge</span></li>`).join('')}</ol>`)}
+  out.push(`<div class="k anim">${esc(S.year==='all'?'Dein Claude, alles zusammen':'Dein Claude-Jahr '+S.year)}</div><div class="sumgrid anim"><div><b>${nf(S.chats)}</b>Chats</div><div><b>${nf(S.hum)}</b>eigene Nachrichten</div><div><b>${nf(S.hw)}</b>Wörter von dir</div><div><b>${nf(S.active)}</b>aktive Tage</div><div><b>${esc(pn)}</b>Typ</div><div><b>${esc(S.topTopics[0]?.[0]||MONL[S.peakM])}</b>${S.topTopics[0]?'Top-Thema':'Top-Monat'}</div></div><p class="anim small">Runter scrollen für alle Details.</p>`);
+  return out;
+}
+let cur=0;
+function renderStory(S){
+  slides=buildStory(S);deck.innerHTML=slides.map(slide).join('');
+  barsEl.innerHTML=slides.map(()=>'<i></i>').join('');cur=0;deck.scrollLeft=0;mark();
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&e.intersectionRatio>.6){e.target.classList.add('vis');cur=[...deck.children].indexOf(e.target);mark()}}),{root:deck,threshold:[.6]});
+  [...deck.children].forEach(s=>io.observe(s));
+}
+function mark(){[...barsEl.children].forEach((b,i)=>b.classList.toggle('on',i<=cur))}
+function go(i){i=Math.max(0,Math.min(slides.length-1,i));deck.children[i]?.scrollIntoView({block:'nearest',inline:'start'});cur=i;mark()}
+$('#prev').addEventListener('click',()=>go(cur-1));$('#next').addEventListener('click',()=>go(cur+1));
+deck.addEventListener('click',e=>{if(e.target.closest('button'))return;const r=deck.getBoundingClientRect();go(e.clientX-r.left<r.width*.3?cur-1:cur+1)});
+deck.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();go(cur+1)}if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1)}});
+
+/* ---------- Alles ---------- */
+const hb=(rows,max)=>rows.map(([l,v])=>`<div class="hbar"><span title="${esc(l)}">${esc(l)}</span><div><div class="t" style="width:${max?Math.max(1,v/max*100):0}%"></div></div><span>${nf(v)}</span></div>`).join('')||'<p class="empty">Keine Daten.</p>';
+function renderOv(S){
+  const yms=Object.keys(S.ym).sort();const ymax=Math.max(1,...Object.values(S.ym));
+  const hmax=Math.max(1,...S.heat.flat());
+  $('#p-ov').innerHTML=`
+  <div class="kpis">${[[S.chats,'Chats'],[S.hum,'Nachrichten von dir'],[S.ast,'Antworten von Claude'],[S.hw,'Wörter von dir'],[S.aw,'Wörter von Claude'],[S.active,'aktive Tage'],[S.streak,'längste Serie (Tage)'],[S.chats?Math.round((S.hum+S.ast)/S.chats):0,'Nachrichten pro Chat']].map(([v,l])=>`<div><b>${nf(v)}</b><span>${l}</span></div>`).join('')}</div>
+  <div class="grid">
+    <div class="card" style="grid-column:1/-1"><h3>Nachrichten von dir pro Monat</h3>${yms.length?`<div class="cols">${yms.map(k=>`<div style="height:${Math.max(1,S.ym[k]/ymax*100)}%" title="${k}: ${S.ym[k]}"></div>`).join('')}</div><div class="mlab" style="max-width:none;color:var(--mute)"><span style="text-align:left">${esc(yms[0])}</span><span style="text-align:right">${esc(yms.at(-1))}</span></div>`:'<p class="empty">Keine Daten.</p>'}</div>
+    <div class="card" style="grid-column:1/-1"><h3>Wann du schreibst (Wochentag × Stunde)</h3><div class="heat"><span></span>${Array.from({length:24},(_,h)=>`<span style="text-align:center">${h%3?'':h}</span>`).join('')}${S.heat.map((r,w)=>`<span>${WD[w].slice(0,2)}</span>${r.map((v,h)=>`<i style="opacity:${v?.12+.88*v/hmax:.04}" title="${WD[w]} ${h} Uhr: ${v}"></i>`).join('')}`).join('')}</div></div>
+    <div class="card"><h3>Wochentage</h3>${hb(S.wd.map((v,i)=>[WD[i],v]),Math.max(...S.wd))}</div>
+    <div class="card"><h3>Top-Themen (Chat-Titel)</h3>${hb(Object.entries(S.topics).sort((a,b)=>b[1]-a[1]).slice(0,12),S.topTopics[0]?.[1]||1)}</div>
+    <div class="card"><h3>Werkzeuge</h3>${hb(S.topTools.slice(0,12),S.topTools[0]?.[1])}</div>
+    <div class="card"><h3>Dateitypen hochgeladen</h3>${hb(S.topAtt.slice(0,12).map(([k,v])=>['.'+k,v]),S.topAtt[0]?.[1])}</div>
+    ${S.topModels.length?`<div class="card"><h3>Modelle</h3>${hb(S.topModels.slice(0,10),S.topModels[0][1])}</div>`:''}
+    <div class="card"><h3>Rekorde</h3><table><tbody>
+      ${S.first?`<tr><td>Erster Chat</td><td>${esc(S.firstConv?.name)}<br><small>${S.first.toLocaleDateString('de-DE')}</small></td></tr>`:''}
+      ${S.longest?`<tr><td>Meiste Nachrichten</td><td>${esc(S.longest.name)}<br><small>${nf(S.longest.msgs.length)} Nachrichten</small></td></tr>`:''}
+      ${S.wordiest?`<tr><td>Meiste Wörter</td><td>${esc(S.wordiest.name)}<br><small>${nf(S.wordiest.w)} Wörter</small></td></tr>`:''}
+      ${S.longestPrompt?`<tr><td>Längste Frage</td><td>${esc(S.longestPrompt.c.name)}<br><small>${nf(S.longestPrompt.w)} Wörter</small></td></tr>`:''}
+    </tbody></table></div>
+  </div>`;
+}
+let chShown=100;
+function renderCh(){
+  const q=$('#q').value.trim().toLowerCase(),so=$('#sort').value;
+  let l=CONVS.filter(c=>yearSel==='all'||(c.d&&c.d.getFullYear()===+yearSel));
+  if(q)l=l.filter(c=>c.name.toLowerCase().includes(q)||c.msgs.some(m=>m.text.toLowerCase().includes(q)));
+  const k={new:(a,b)=>(b.d||0)-(a.d||0),old:(a,b)=>(a.d||0)-(b.d||0),msgs:(a,b)=>b.msgs.length-a.msgs.length,words:(a,b)=>b.w-a.w}[so];
+  l=[...l].sort(k);
+  $('#chlist').innerHTML=`<p style="color:var(--mute)">${nf(l.length)} Chats</p>`+l.slice(0,chShown).map(c=>`<div class="row" tabindex="0" data-id="${esc(CONVS.indexOf(c))}"><span>${esc(c.name)}<small>${c.d?c.d.toLocaleDateString('de-DE'):'ohne Datum'} · ${nf(c.w)} Wörter</small></span><span>${c.d?c.d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):''}</span><span>${nf(c.msgs.length)}</span></div>`).join('')+(l.length>chShown?`<p><button id="chmore">${nf(Math.min(100,l.length-chShown))} weitere zeigen</button></p>`:'')+(l.length?'':'<p class="empty">Keine Chats gefunden.</p>');
+}
+$('#q').addEventListener('input',()=>{chShown=100;renderCh()});$('#sort').addEventListener('change',()=>{chShown=100;renderCh()});
+$('#chlist').addEventListener('click',e=>{if(e.target.id==='chmore'){chShown+=100;renderCh();return}const r=e.target.closest('.row');if(r)openConv(CONVS[+r.dataset.id])});
+$('#chlist').addEventListener('keydown',e=>{const r=e.target.closest('.row');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openConv(CONVS[+r.dataset.id])}});
+function openConv(c){
+  $('#rt').textContent=c.name;
+  $('#msgs').innerHTML=c.msgs.map(m=>`<div class="msg ${m.h?'h':'a'}"><time>${m.h?'Du':'Claude'}${m.d?' · '+m.d.toLocaleString('de-DE'):''}</time>${esc(m.text.length>20000?m.text.slice(0,20000)+' … (gekürzt)':m.text)}${m.tools.length?`<small style="display:block;opacity:.7;margin-top:6px">Werkzeuge: ${esc(m.tools.join(', '))}</small>`:''}${m.att.length?`<small style="display:block;opacity:.7;margin-top:6px">Dateien: ${esc(m.att.join(', '))}</small>`:''}</div>`).join('')||'<p class="empty">Keine Nachrichten.</p>';
+  $('#reader').style.display='block';$('#rclose').focus();
+}
+const closeR=()=>{$('#reader').style.display='none'};
+$('#rclose').addEventListener('click',closeR);$('#reader').addEventListener('click',e=>{if(e.target.id==='reader')closeR()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeR()});
+function renderPr(){
+  const pr=PROJ.length?`<table class="stack"><thead><tr><th>Projekt</th><th>Beschreibung</th><th class="n">Dokumente</th><th class="n">Chats</th><th>Erstellt</th></tr></thead><tbody>${PROJ.map(p=>`<tr><td><b>${esc(p.name||'Ohne Namen')}</b></td><td>${esc((p.description||'').slice(0,300))}</td><td class="n">${nf((p.docs||[]).length)}</td><td class="n">${nf(CONVS.filter(c=>c.proj&&c.proj===p.uuid).length)}</td><td>${toD(p.created_at)?.toLocaleDateString('de-DE')||''}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Keine Projekte in den Daten.</p>';
+  const texts=[];const grab=(o,k,d)=>{if(d>5||o==null)return;if(typeof o==='string'){if(o.length>40)texts.push([k,o]);return}if(typeof o==='object')for(const[kk,v]of Object.entries(o))grab(v,kk,d+1)};
+  MEM.forEach(f=>grab(f.data,f.path,0));
+  const me=texts.length?texts.map(([k,t])=>`<div class="card" style="margin-bottom:14px"><h3>${esc(k)}</h3><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(t)}</div></div>`).join(''):'<p class="empty">Keine Erinnerungen in den Daten.</p>';
+  $('#p-pr').innerHTML=`<h3>Projekte</h3><div class="scroll">${pr}</div><h3 style="margin-top:32px">Erinnerungen</h3>${me}`;
+}
+function renderRaw(){
+  $('#p-raw').innerHTML=`<p style="color:var(--mute)">Jede Datei aus dem Export. Klick auf eine Zeile öffnet den Inhalt.</p><div class="scroll"><table class="stack"><thead><tr><th>Kategorie</th><th>Datei</th><th class="n">Größe</th><th class="n">Einträge</th><th>Zeitraum</th><th class="n">Dauer</th></tr></thead><tbody>${FILES.map((f,i)=>{const g=generic(f);return `<tr class="row" style="display:table-row" tabindex="0" data-f="${i}"><td>${esc(catName(f.src))}</td><td style="overflow-wrap:anywhere">${esc(f.path)}</td><td class="n">${(f.size/1024).toLocaleString('de-DE',{maximumFractionDigits:0})} KB</td><td class="n">${f.count==null?'–':nf(f.count)}</td><td>${g.dmin?g.dmin.toLocaleDateString('de-DE')+' – '+g.dmax.toLocaleDateString('de-DE'):''}</td><td class="n">${g.dur!=null?nf(Math.round(g.dur)):''}</td></tr>`}).join('')}</tbody></table></div><p class="small" style="color:var(--mute)">„Dauer“ ist die Summe aller Felder mit „duration“ im Namen, in der Einheit der Datei.</p><div id="tree" hidden></div>`;
+}
+function node(k,v){
+  if(v===null||typeof v!=='object'){const s=typeof v==='string'?(v.length>3000?v.slice(0,3000)+' … (gekürzt)':v):String(v);const d=document.createElement('div');d.className='v';d.innerHTML=`<b>${esc(k)}</b>: <span class="s">${esc(typeof v==='string'?'"'+s+'"':s)}</span>`;return d}
+  const det=document.createElement('details');const n=Array.isArray(v)?v.length:Object.keys(v).length;
+  det.innerHTML=`<summary><b>${esc(k)}</b> ${Array.isArray(v)?'['+nf(n)+']':'{'+nf(n)+'}'}</summary>`;
+  det.addEventListener('toggle',()=>{if(!det.open||det.dataset.r)return;det.dataset.r=1;const ents=Array.isArray(v)?v.map((x,i)=>[i,x]):Object.entries(v);let shown=0;
+    const more=()=>{ents.slice(shown,shown+200).forEach(([kk,vv])=>det.insertBefore(node(kk,vv),btn));shown+=200;if(shown>=ents.length)btn.remove();else btn.textContent=`${nf(ents.length-shown)} weitere`};
+    const btn=document.createElement('button');btn.style.margin='6px 14px';btn.addEventListener('click',more);det.appendChild(btn);more()},{once:false});
+  return det;
+}
+$('#p-raw').addEventListener('click',e=>{const r=e.target.closest('tr[data-f]');if(!r)return;const f=FILES[+r.dataset.f];const t=$('#tree');t.hidden=false;t.innerHTML='';
+  if(f.data==null){t.textContent='Diese Datei ist kein JSON/Text und kann hier nicht angezeigt werden.';return}
+  if(typeof f.data==='string'){const d=document.createElement('div');d.className='s';d.textContent=f.data.slice(0,200000);t.appendChild(d);return}
+  const n=node(f.path,f.data);n.open=true;n.dispatchEvent(new Event('toggle'));t.appendChild(n);t.scrollIntoView({block:'start'})});
+$('#p-raw').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest('tr[data-f]');if(r)r.click()}});
+document.querySelectorAll('.tabs [data-t]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tabs [data-t]').forEach(x=>x.setAttribute('aria-selected',x===b));['ov','ch','pr','raw'].forEach(t=>$('#p-'+t).hidden=t!==b.dataset.t)}));
+
+/* ---------- Aufbau ---------- */
+let yearSel='all';
+function render(){const S=stats(yearSel);renderStory(S);renderOv(S);renderCh();renderPr();renderRaw();
+  $('#allsub').textContent=`${yearSel==='all'?'Alle Jahre':yearSel} · ${nf(CONVS.length)} Chats insgesamt · ${nf(FILES.length)} Dateien geladen`}
+function build(){
+  collect();
+  const ys=[...new Set(CONVS.map(c=>c.d?.getFullYear()).filter(Boolean))].sort((a,b)=>b-a);
+  const now=new Date().getFullYear();yearSel=ys.includes(now)?String(now):(ys[0]?String(ys[0]):'all');
+  $('#yearpick').innerHTML=ys.map(y=>`<option value="${y}">${y}</option>`).join('')+'<option value="all">Alle Jahre</option>';$('#yearpick').value=yearSel;
+  $('#drop').style.display='none';$('#story').style.display='block';$('#all').style.display='block';
+  render();deck.focus({preventScroll:true});
+}
+$('#yearpick').addEventListener('change',e=>{yearSel=e.target.value;chShown=100;render()});
+}
+</script>
+</body>
+</html>
